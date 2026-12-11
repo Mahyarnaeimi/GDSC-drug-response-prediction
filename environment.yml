@@ -1,0 +1,15 @@
+name: gdsc
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.12
+  - seaborn
+  - jupyter
+  - numpy
+  - matplotlib
+  - pandas
+  - ipykernel
+  - scikit-learn
+  - scipy
+prefix: /opt/homebrew/Caskroom/miniconda/base/envs/gdsc

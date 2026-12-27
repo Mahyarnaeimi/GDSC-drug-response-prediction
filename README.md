@@ -5,9 +5,11 @@ drug? This project works towards that question using the GDSC2 drug screen
 (Genomics of Drug Sensitivity in Cancer, Wellcome Sanger Institute) together
 with RNA-seq expression from Cell Model Passports.
 
-The work so far is the initial data analysis that decides *what* to predict and
-*how*, and the preparation of the expression matrix that will be the model
-input. Modelling has not started yet; the roadmap is at the end of this file.
+Gene expression predicts Gemcitabine sensitivity substantially better than
+cancer type alone --- R2 = 0.371 against 0.126 out of fold --- and it
+discriminates between cell lines *within* the same cancer type, which a
+tissue-based prediction cannot. The roadmap at the end of this file lists what
+remains.
 
 ## Data
 
@@ -73,7 +75,9 @@ pyarrow and Jupyter.
 notebooks/
   01_ida_drug_response.ipynb     Initial data analysis of the GDSC2 table
   02_expression_and_join.ipynb   Expression data, join and batch-effect assessment
+  03_baselines_and_models.ipynb  Baselines, ridge and random forest
 figures/                         Figures produced by the notebooks
+results/                         Metrics and out-of-fold predictions
 environment.yml                  Conda environment
 ```
 
@@ -158,15 +162,64 @@ data/processed/expression_log2tpm.parquet
 data/processed/cell_line_meta.csv
 ```
 
+## Notebook 03: baselines and first models
+
+The modelling target is Gemcitabine LN_IC50 for the 935 cell lines that have
+both a drug response and expression data. All models are scored the same way:
+5-fold cross-validation, pooled out-of-fold predictions, identical rows.
+
+| Model | R2 | RMSE | Pearson r |
+|:--|--:|--:|--:|
+| mean (floor) | 0.000 | 3.016 | --- |
+| cancer type only | 0.126 | 2.820 | 0.407 |
+| ridge on expression | 0.371 | 2.391 | 0.610 |
+| random forest | 0.308 | 2.509 | 0.572 |
+
+1. **Baselines.** Three, each answering a different question: the mean defines
+   the floor, cancer type isolates what tissue identity alone contributes, and
+   a simple linear model tests whether complexity is earning anything. Cell
+   lines without a cancer type are labelled `UNKNOWN` rather than dropped, so
+   every model is scored on identical rows; unseen cancer types fall back to
+   the overall training median.
+2. **The tissue baseline is weaker than estimated.** Notebook 02 put it at
+   about 0.22 from an in-sample calculation. Measured out of fold it is 0.126.
+   The earlier figure computed each group's median from data that included the
+   point being centred.
+3. **Expression beats tissue by about three times.** Ridge over all 36,416
+   genes reaches R2 = 0.371. The alpha curve is flat from 10 to 1,000, peaks at
+   10,000 and falls at 100,000.
+4. **The model is not merely a tissue detector.** Only 41% of its output is
+   reproducible from cancer type alone, and after removing each cancer type's
+   mean from both measured and predicted values the correlation is still 0.463
+   across 901 cell lines in 25 cancer types. The model discriminates *within* a
+   cancer type, which is the clinically relevant capability and something no
+   tissue baseline can do.
+5. **Ridge beats the random forest** (0.371 against 0.308). With the signal
+   spread thinly across many genes, a forest examining 191 random genes per
+   split usually misses it, while ridge weights all of them at once. The
+   comparison is not yet fair: ridge received an alpha sweep and the forest a
+   single default configuration.
+
+R2 and squared correlation agree closely (0.371 against 0.372), so the
+predictions are on the right scale, not merely in the right order.
+
+The reported 0.371 is still optimistic, because the alpha was chosen by
+comparing scores on the same data that produced them. Nested cross-validation
+in notebook 04 will replace it.
+
+Outputs: `results/03_metrics.csv`, `results/03_predictions.csv`,
+`figures/03_predicted_vs_measured.png`.
+
 ## Roadmap
 
 - [x] Initial data analysis of GDSC2 (notebook 01)
 - [x] Expression data, join and batch-effect assessment (notebook 02)
-- [ ] Baselines: mean, cancer type alone, simple linear model
-- [ ] Regression models for Gemcitabine LN_IC50, with cross-validation and
-      feature selection performed inside each training fold
+- [x] Baselines: mean, cancer type alone, ridge and random forest (notebook 03)
+- [ ] Nested cross-validation, so the score is not inflated by hyperparameter
+      choice; tune the random forest on the same footing as ridge
 - [ ] Interpretation: which genes the model relies on, checked against known
       mechanisms of gemcitabine resistance
+- [ ] Compare the result against published GDSC models
 - [ ] Robustness checks: Sanger-only cell lines; excluding extrapolated IC50
       values; AUC restricted to the main concentration range
 - [ ] Write-up

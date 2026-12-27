@@ -12,4 +12,5 @@ dependencies:
   - ipykernel
   - scikit-learn
   - scipy
+  - pyarrow
 prefix: /opt/homebrew/Caskroom/miniconda/base/envs/gdsc

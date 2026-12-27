@@ -6,10 +6,11 @@ drug? This project works towards that question using the GDSC2 drug screen
 with RNA-seq expression from Cell Model Passports.
 
 Gene expression predicts Gemcitabine sensitivity substantially better than
-cancer type alone --- R2 = 0.371 against 0.126 out of fold --- and it
-discriminates between cell lines *within* the same cancer type, which a
-tissue-based prediction cannot. The roadmap at the end of this file lists what
-remains.
+cancer type alone --- R2 = 0.439 against 0.126 across 25 cross-validation
+folds --- and it discriminates between cell lines *within* the same cancer
+type, which a tissue-based prediction cannot. Almost all of that signal runs
+through a single gene, `SLFN11`, which alone outperforms the entire cancer-type
+baseline. The roadmap at the end of this file lists what remains.
 
 ## Data
 
@@ -76,6 +77,8 @@ notebooks/
   01_ida_drug_response.ipynb     Initial data analysis of the GDSC2 table
   02_expression_and_join.ipynb   Expression data, join and batch-effect assessment
   03_baselines_and_models.ipynb  Baselines, ridge and random forest
+  04_nested_cv_and_interpretation.ipynb
+                                 Nested CV, tuning, model comparison, interpretation
 figures/                         Figures produced by the notebooks
 results/                         Metrics and out-of-fold predictions
 environment.yml                  Conda environment
@@ -210,15 +213,85 @@ in notebook 04 will replace it.
 Outputs: `results/03_metrics.csv`, `results/03_predictions.csv`,
 `figures/03_predicted_vs_measured.png`.
 
+## Notebook 04: nested cross-validation, tuning and interpretation
+
+Every score below is the mean over 25 folds (`RepeatedKFold`, 5 splits x 5
+repeats, `random_state=42`), so each model is measured on identical folds and
+each has a spread rather than a single number.
+
+| Model | R2 | sd | vs ridge | corrected p |
+|:--|--:|--:|--:|--:|
+| cancer type only | 0.125 | 0.078 | --- | --- |
+| ridge, nested | 0.368 | 0.048 | --- | --- |
+| elastic net | 0.418 | 0.052 | +0.051 | 0.026 |
+| random forest, tuned | 0.439 | 0.030 | +0.071 | 0.0055 |
+
+Two models scored on the same repeated folds share training data, so their
+differences are correlated and an ordinary paired t-test is far too liberal.
+The p-values above come from the **Nadeau & Bengio corrected resampled
+t-test**, which inflates the variance by `1/k + n_test/n_train` to compensate.
+
+1. **Hyperparameter optimism was negligible.** Nested cross-validation, which
+   chooses alpha inside each training fold only, gives 0.369 against the 0.371
+   of notebook 03. The difference is 0.002, against a fold-to-fold standard
+   deviation of 0.048. The honest score was never the problem; fold noise is
+   twenty times larger.
+2. **The simpler model is the less stable one.** The cancer-type baseline
+   ranges from -0.075 to 0.243 across the 25 folds. Ridge's *worst* fold beats
+   the tissue baseline's *best* fold.
+3. **One hyperparameter decided the random forest.** With scikit-learn's
+   default `max_features="sqrt"`, each split considers 191 of 36,416 genes at
+   random. Raising it lifts R2 monotonically: 0.305 at 191, 0.350 at 1,800,
+   0.407 at 7,200, 0.443 at all 36,416. Feature randomness, normally the reason
+   a forest works, is purely harmful here --- which is itself evidence that the
+   signal sits in very few genes. Notebook 03's conclusion that ridge beats the
+   forest was an artefact of leaving that default untouched.
+4. **The forest depends less on tissue than ridge.** Only 0.345 of its output
+   is reproducible from cancer type alone, against ridge's 0.414, and after
+   centring both measured and predicted values within each cancer type it still
+   correlates at r = 0.565 against ridge's 0.463.
+5. **`SLFN11` dominates every model.** Forest importance 0.185, 2.3 times the
+   next gene. `SLFN11` *alone*, fitted as a straight line, reaches R2 = 0.200
+   --- more than the entire cancer-type baseline. This is a known pan-cancer
+   biomarker of sensitivity to DNA-damaging chemotherapy, gemcitabine included
+   (Shee *et al.*, 2019).
+6. **The relationship is linear, not a threshold.** A switch-like relationship
+   was the natural hypothesis and would have explained a tree-based model
+   winning. It is wrong: straight line 0.200, single threshold 0.184, depth-3
+   tree 0.205.
+7. **The canonical gemcitabine genes carry no signal.** `DCK`, the kinase that
+   activates the drug, ranks 29,067 of 36,416 in the forest. `SLC29A1`, its
+   main transporter, ranks 12,107 and carries a coefficient of the opposite
+   sign to the literature; `RRM1` ranks 6,975 and `CDA` 5,514. Basal expression
+   of a pathway gene is not the same thing as the activity of that pathway.
+8. **Most of the forest's advantage is sparsity, not non-linearity.** The
+   elastic net keeps 161 of 36,416 genes and gives `SLFN11` a coefficient of
+   -0.928, 36 times ridge's -0.026 --- ridge must spread the same signal across
+   every correlated gene. Elastic net recovers +0.050 of the forest's +0.071
+   advantage, so roughly 70% of the gap is explained by selecting genes rather
+   than by curvature. The remaining +0.021 is not statistically established.
+9. **Only 23 of the selected genes are stable.** Refitting the elastic net on
+   each fold selects 179, 170, 175, 176 and 165 genes, but just 23 appear in
+   all five, while 323 appear in exactly one. Five of the 23 are non-coding or
+   pseudogenes and are not interpretable without further work. The 161-gene
+   list from a single fit would have been mostly noise.
+
+Outputs: `results/04_metrics.csv`, `results/04_predictions.csv`,
+`results/04_fold_scores.csv`, `results/04_stable_genes.csv`,
+`results/04_enet_coefficients_per_fold.csv`,
+`results/04_rf_importances_top100.csv`, `figures/04_slfn11.png`.
+
 ## Roadmap
 
 - [x] Initial data analysis of GDSC2 (notebook 01)
 - [x] Expression data, join and batch-effect assessment (notebook 02)
 - [x] Baselines: mean, cancer type alone, ridge and random forest (notebook 03)
-- [ ] Nested cross-validation, so the score is not inflated by hyperparameter
-      choice; tune the random forest on the same footing as ridge
-- [ ] Interpretation: which genes the model relies on, checked against known
-      mechanisms of gemcitabine resistance
+- [x] Nested cross-validation, so the score is not inflated by hyperparameter
+      choice; tune the random forest on the same footing as ridge (notebook 04)
+- [x] Interpretation: which genes the model relies on, checked against known
+      mechanisms of gemcitabine resistance (notebook 04)
+- [ ] Identify the genes loading on PC4, to confirm whether the Broad/Sanger
+      difference is a library-preparation signature
 - [ ] Compare the result against published GDSC models
 - [ ] Robustness checks: Sanger-only cell lines; excluding extrapolated IC50
       values; AUC restricted to the main concentration range
@@ -233,6 +306,13 @@ The data belongs to the Wellcome Sanger Institute. Please cite:
   2013.
 - Iorio F. *et al.* A Landscape of Pharmacogenomic Interactions in Cancer.
   *Cell*, 2016.
+
+`SLFN11` as a biomarker of chemosensitivity:
+
+- Shee K., Wells J.D., Jiang A., Miller T.W. Integrated pan-cancer gene
+  expression and drug sensitivity analysis reveals SLFN11 mRNA as a solid
+  tumor biomarker predictive of sensitivity to DNA-damaging chemotherapy.
+  *PLOS ONE* 14(11): e0224267, 2019.
 
 ## Licence
 

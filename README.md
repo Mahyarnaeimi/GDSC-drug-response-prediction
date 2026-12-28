@@ -23,6 +23,10 @@ and reproduces every number: the forest reaches 0.434 against 0.432, and
 `SLFN11` ranks first of 36,416 with 95% of its correlation surviving inside a
 single lineage.
 
+A standalone report covering the whole project — question, method, findings
+and limits, for a reader who will not open the code — is in
+[report/gdsc-report.pdf](report/gdsc-report.pdf).
+
 ## Data
 
 The data is not stored in this repository (`data/` is git-ignored). Two files
@@ -95,6 +99,9 @@ notebooks/
   06_auc_and_writeup.ipynb       The same analysis on AUC, a target with no extrapolation
 figures/                         Figures produced by the notebooks
 results/                         Metrics and out-of-fold predictions
+report/
+  gdsc-report.md                 Standalone project report, source
+  gdsc-report.pdf                Standalone project report, 6 pages
 environment.yml                  Conda environment
 ```
 

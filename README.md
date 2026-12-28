@@ -9,8 +9,14 @@ Gene expression predicts Gemcitabine sensitivity substantially better than
 cancer type alone --- R2 = 0.439 against 0.126 across 25 cross-validation
 folds --- and it discriminates between cell lines *within* the same cancer
 type, which a tissue-based prediction cannot. Almost all of that signal runs
-through a single gene, `SLFN11`, which alone outperforms the entire cancer-type
-baseline. The roadmap at the end of this file lists what remains.
+through a single gene, `SLFN11`, independently reported as the leading
+gemcitabine biomarker in the literature.
+
+Notebook 05 tests that result rather than extending it, and narrows it in two
+places: `SLFN11` alone beats the cancer-type baseline on the full data but not
+on the 758 values that were actually measured rather than extrapolated, and the
+model leans on tissue more than notebook 04 suggested once that resistant tail
+is removed. The batch effect, by contrast, does no work at all.
 
 ## Data
 
@@ -79,6 +85,8 @@ notebooks/
   03_baselines_and_models.ipynb  Baselines, ridge and random forest
   04_nested_cv_and_interpretation.ipynb
                                  Nested CV, tuning, model comparison, interpretation
+  05_robustness_and_writeup.ipynb
+                                 Robustness checks and comparison with the literature
 figures/                         Figures produced by the notebooks
 results/                         Metrics and out-of-fold predictions
 environment.yml                  Conda environment
@@ -281,6 +289,115 @@ Outputs: `results/04_metrics.csv`, `results/04_predictions.csv`,
 `results/04_enet_coefficients_per_fold.csv`,
 `results/04_rf_importances_top100.csv`, `figures/04_slfn11.png`.
 
+## Notebook 05: robustness checks
+
+No new model. The three threats deferred from earlier sessions are tested, and
+the result is placed beside published work.
+
+### PC4 is a mapping-ambiguity signature
+
+Notebook 02 found a laboratory effect concentrated on PC4. Its top 500
+loadings contain **no ribosomal and no mitochondrial genes** — the library-prep
+explanation is wrong. They are pseudogenes (44% against a 26% background) and
+antisense transcripts (2.4x enriched in the top 100). PC1, shown in notebook 02
+to be biological, is *depleted* of pseudogenes at 8%, so this is a property of
+PC4 rather than of low-expression genes in general.
+
+`LINC` transcripts confirm the mechanism by their absence: they are
+intergenic, nothing else sits where they sit, their reads are unambiguous, and
+they are depleted on PC4. The enriched categories are precisely those where a
+read could be assigned to more than one locus — a pseudogene nearly identical
+to its parent, an antisense transcript overlapping its sense partner. PC4 is a
+difference in mapping and quantification, not in biology.
+
+### The batch effect does no work
+
+Rebuilt on the 392 Sanger cell lines alone, the forest reaches R2 = 0.354 —
+inside the range of five random subsamples of the same size (0.325 to 0.395,
+mean 0.368). The control matters: without it, a lower score could equally mean
+the training set had shrunk.
+
+`SLFN11` itself is clean. Its own laboratory shift is 0.20 standard deviations
+against PC4's 1.45, and the relationship with response holds separately in
+Broad (r = -0.473, slope -1.32) and Sanger (r = -0.427, slope -1.06). A
+technical artefact would be strong in one source and absent in the other.
+
+### The model is data-limited, not method-limited
+
+Halving the training set from 935 to 392 cost 0.076 in R2. The entire
+algorithmic gain of notebook 04 — tuning `max_features` and moving from ridge
+to a random forest — was 0.071. More cell lines would buy as much as all of
+that work.
+
+### Removing the extrapolated values narrows the claim
+
+177 of 935 Gemcitabine values (18.9%) lie above the highest tested
+concentration. Extrapolation happens when the drug never halved growth, so all
+177 sit in the resistant tail.
+
+On the 758 measured values the forest reaches R2 = 0.352 against the tissue
+baseline's 0.134, so the model survives. But RMSE *falls* from 2.28 to 1.77
+while R2 falls too, because the target's spread drops from 3.02 to 2.19 and R2
+is a ratio to that spread. Reporting R2 alone would have been read as the model
+getting worse.
+
+Two results qualify notebook 04.
+
+1. **`SLFN11` alone no longer beats the tissue baseline.** It falls from
+   R2 = 0.200 on all 935 cell lines to 0.127 on the measured 758, where the
+   baseline sits at 0.134. Low `SLFN11` is what predicts the resistant tail,
+   and that tail is exactly what extrapolation removes.
+2. **The model leans on tissue more than notebook 04 suggested.** On measured
+   data 0.451 of its output is reproducible from cancer type and within-tissue
+   r is 0.426, against 0.345 and 0.565 on the full data. A random subsample of
+   758 gives 0.349 and 0.526, nearly the full-data values, so the shift is
+   caused by the truncation and not by the smaller sample.
+
+The reason is visible in the genes. Trained on measured data the forest ranks
+`NCKAP1L` first and `SLFN11` second. `NCKAP1L` (`HEM1`) is expressed only in
+haematopoietic cells; `PPIC` and `TJP1` read the same blood/solid axis from the
+other side. The forest found one axis three times. Within-lineage correlation
+separates them:
+
+| gene | r overall | r within solid | retained |
+|:--|--:|--:|--:|
+| `NCKAP1L` | -0.483 | -0.215 | 45% |
+| `PPIC` | +0.472 | +0.238 | 50% |
+| `TJP1` | +0.463 | +0.141 | 30% |
+| `SLFN11` | -0.361 | -0.341 | **94%** |
+
+Restricted range deflates all four equally, so the comparison between them
+holds even if each figure is pessimistic on its own. `SLFN11` was therefore not
+weakened by this notebook: it dropped in the impurity ranking but is the only
+leading gene whose signal survives inside a lineage. This is also a concrete
+case of the bias noted in notebook 04 — impurity importance cannot tell a gene
+that tracks the drug's mechanism from one that splits the data into two useful
+tissue groups.
+
+### Against published models
+
+Figures pooled across drugs are not comparable: a model trained on many drugs
+can score well by learning which drugs are potent, the trap identified in
+notebook 01. Per-drug benchmarks run from 0.33 for a linear model to a mean of
+0.50 for a dual-branch neural network on GDSC, with 0.6 reached on selected
+drugs by ElasticNet. Our tuned forest reaches r = 0.671 on Gemcitabine, at the
+upper end — but notebook 01 chose Gemcitabine for its high response variance
+and low extrapolation, so this reflects drug selection as much as method.
+
+Two 2026 studies independently rank SLFN11 first for gemcitabine. One finds it
+the top feature among more than 2,300 for cisplatin, gemcitabine and
+irinotecan; the other reports its dominance as tissue-invariant for
+gemcitabine, unlike docetaxel and afatinib. That is the same property measured
+here as 94% within-lineage retention.
+
+One ceiling is worth stating. GDSC2 and the independent PRISM screen agree on
+Gemcitabine at rho = 0.30 across 221 shared cell lines. Two real laboratory
+screens of the same drug agree with each other less than our model agrees with
+GDSC2, so part of the 0.671 is predicting the idiosyncrasies of one screen
+rather than transferable biology.
+
+Outputs: `results/05_robustness.csv`, `results/05_extrapolation.csv`.
+
 ## Roadmap
 
 - [x] Initial data analysis of GDSC2 (notebook 01)
@@ -290,11 +407,15 @@ Outputs: `results/04_metrics.csv`, `results/04_predictions.csv`,
       choice; tune the random forest on the same footing as ridge (notebook 04)
 - [x] Interpretation: which genes the model relies on, checked against known
       mechanisms of gemcitabine resistance (notebook 04)
-- [ ] Identify the genes loading on PC4, to confirm whether the Broad/Sanger
-      difference is a library-preparation signature
-- [ ] Compare the result against published GDSC models
-- [ ] Robustness checks: Sanger-only cell lines; excluding extrapolated IC50
-      values; AUC restricted to the main concentration range
+- [x] Identify the genes loading on PC4 — a mapping-ambiguity signature of
+      pseudogenes and antisense transcripts, not library preparation
+      (notebook 05)
+- [x] Compare the result against published GDSC models (notebook 05)
+- [x] Robustness checks: Sanger-only cell lines; excluding extrapolated IC50
+      values (notebook 05)
+- [ ] AUC restricted to the 740 cell lines of the main concentration range
+- [ ] Permutation importance for the leading genes, as a check on the impurity
+      ranking
 - [ ] Write-up
 
 ## Data citation

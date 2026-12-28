@@ -11,8 +11,8 @@ fontsize: 10pt
 
 Cancer cell lines differ enormously in how strongly they respond to the same
 drug. If that difference is written in their gene expression, a model trained
-on cell lines could eventually help decide which treatment to try — and, more
-immediately, point at the genes that carry the signal.
+on cell lines could eventually help decide which treatment to try, and
+more immediately point at the genes that carry the signal.
 
 This project asks that question for one drug, gemcitabine, using the GDSC2
 drug screen from the Wellcome Sanger Institute together with RNA-seq
@@ -35,13 +35,13 @@ most of the matrix is pale.](../figures/01_response_matrix_heatmap.png){width=85
 
 That picture sets the difficulty. Fixing one drug means taking a single
 horizontal line out of this matrix and trying to predict the variation inside
-it — the smaller of the two signals. A model trained across many drugs at once
+it, the smaller of the two signals. A model trained across many drugs at once
 can reach a high score simply by learning which drugs are potent, which is a
 different and easier task. This distinction returns in the comparison with
 published work.
 
 Two properties made gemcitabine the right choice. It was screened on 960 cell
-lines under a single compound identifier, and its responses vary widely
+lines under a single compound identifier, and its responses varied widely
 (AUC standard deviation 0.241) without being crushed against the limits of
 the assay.
 
@@ -65,7 +65,7 @@ threshold.
 
 Expression was joined to response on the Sanger model identifier, matching 944
 of the 969 screened cell lines. The 25 that were lost are not a random
-sample — 15 are mesothelioma, leaving 6 of 21 — which limits what can later be
+sample: 15 are mesothelioma, leaving 6 of 21, which limits what can later be
 said about that cancer type.
 
 One decision in this stage mattered more than the rest. The expression file
@@ -77,7 +77,7 @@ different gene sets.
 
 Keeping those genes would have meant that the *presence of a missing value*
 identified the laboratory. Imputing them would have made that signal cleaner
-rather than removing it. Both routes open a path for the model to learn the
+rather than removing it. Both routes would open a path for the model to learn the
 laboratory instead of the biology, so only the 36,416 genes quantified in
 every model were kept.
 
@@ -99,13 +99,13 @@ each answering a different question.
 
 | Model | R² | RMSE | r |
 |:--|--:|--:|--:|
-| mean | 0.000 | 3.016 | — |
+| mean | 0.000 | 3.016 | n/a |
 | cancer type only | 0.126 | 2.820 | 0.407 |
 | ridge on expression | 0.371 | 2.391 | 0.610 |
 | random forest (default) | 0.308 | 2.509 | 0.572 |
 
 The cancer-type baseline is the important one. Gene expression carries tissue
-of origin very loudly, and response differs sharply by cancer type — lymphoma
+of origin very loudly, and response differs sharply by cancer type: lymphoma
 lines are far more sensitive than breast lines. A model could score well by
 recognising tissue and nothing else, which would be useless for the biological
 question.
@@ -120,7 +120,7 @@ Two checks established that the model is not merely a tissue detector. Only
 41% of its output can be reproduced from cancer type alone, and after removing
 each cancer type's mean from both measured and predicted values the
 correlation is still 0.463 across 901 cell lines in 25 cancer types. The model
-discriminates *within* a cancer type — which is the clinically meaningful
+discriminates *within* a cancer type, which is the clinically meaningful
 capability, since a patient already knows which cancer they have.
 
 # Comparing models fairly
@@ -129,26 +129,26 @@ Three methodological points decided the final numbers.
 
 **Hyperparameter optimism was negligible, and fold noise was not.** Nested
 cross-validation, which selects the regularisation strength inside each
-training fold, gave 0.369 against the 0.371 obtained by tuning on everything —
+training fold, gave 0.369 against the 0.371 obtained by tuning on everything,
 a difference of 0.002, against a fold-to-fold standard deviation of 0.048. The
 effect everyone warns about was twenty times smaller than the one nobody
 mentions.
 
 **The random forest's defeat was a default, not a method.** Scikit-learn
 considers √p features per split, here 191 of 36,416. Raising that limit lifted
-R² monotonically — 0.305 at 191, 0.350 at 1,800, 0.407 at 7,200, 0.443 at all
+R² monotonically: 0.305 at 191, 0.350 at 1,800, 0.407 at 7,200, 0.443 at all
 36,416. Feature randomness, normally the reason a forest works, was purely
 harmful, which is itself evidence that the informative genes are very few.
 
 **Repeated folds need a corrected test.** Two models scored on the same 25
 folds share training data, so their differences are correlated and an ordinary
-paired t-test is far too liberal. Using the Nadeau–Bengio corrected resampled
+paired t-test is far too liberal. Using the Nadeau-Bengio corrected resampled
 t-test:
 
 | Model | R² (25 folds) | sd | vs ridge | corrected p |
 |:--|--:|--:|--:|--:|
-| cancer type only | 0.125 | 0.078 | — | — |
-| ridge, nested | 0.368 | 0.048 | — | — |
+| cancer type only | 0.125 | 0.078 | n/a | n/a |
+| ridge, nested | 0.368 | 0.048 | n/a | n/a |
 | elastic net | 0.418 | 0.052 | +0.051 | 0.026 |
 | random forest, tuned | 0.439 | 0.030 | +0.071 | 0.0055 |
 
@@ -157,25 +157,25 @@ baseline ranges from −0.075 to 0.243 across the 25 folds, so ridge's worst
 fold beats the baseline's best.
 
 Most of the forest's advantage turns out to be sparsity rather than
-non-linearity. The elastic net — a linear model that drives most coefficients
-to zero — keeps 161 of 36,416 genes and recovers +0.050 of the forest's +0.071
+non-linearity. The elastic net, a linear model that drives most coefficients
+to zero, keeps 161 of 36,416 genes and recovers +0.050 of the forest's +0.071
 margin. The remaining +0.021 is not statistically established.
 
 # What the model learned
 
-![Left: `SLFN11` expression is bimodal — a large group of cell lines in which
-the gene is essentially silent, and a broad high-expressing group. Right: the
+![Left: `SLFN11` expression is bimodal, with a large group of cell lines in
+which the gene is essentially silent and a broad high-expressing group. Right: the
 relationship with response, Spearman
 −0.46.](../figures/04_slfn11.png){width=100%}
 
 `SLFN11` dominates every model. Its random-forest importance is 0.185, 2.3
 times the next gene. Under ridge it has the strongest negative coefficient at
-−0.026; under the elastic net, −0.928 — thirty-six times larger, because ridge
+−0.026; under the elastic net, −0.928, thirty-six times larger, because ridge
 must spread one gene's signal across every gene correlated with it while the
 elastic net sets those partners to zero. A coefficient describes the model, not
 the gene.
 
-Fitted alone with a straight line, `SLFN11` reaches R² = 0.200 — more than the
+Fitted alone with a straight line, `SLFN11` reaches R² = 0.200, more than the
 entire cancer-type baseline. Although its expression is bimodal, the
 *relationship* is not a step: a straight line scores 0.200, a single threshold
 0.184, and a depth-3 tree 0.205.
@@ -184,7 +184,7 @@ This was not a gene the project went looking for. The canonical gemcitabine
 genes carry no signal at all: `DCK`, the kinase that activates the drug, ranks
 29,067 of 36,416; `SLC29A1`, its main transporter, ranks 12,107 with a
 coefficient of the opposite sign to the literature. Basal expression of a
-pathway gene is not the activity of that pathway — every cell line has enough
+pathway gene is not the activity of that pathway: every cell line has enough
 `DCK`, so its mRNA level does not separate responders from non-responders.
 
 `SLFN11` is independently established. It is a known pan-cancer biomarker of
@@ -199,9 +199,9 @@ Reporting the 161 would have been reporting mostly noise.
 
 Three threats were tested rather than assumed.
 
-**The laboratory effect does no work.** It is real — it concentrates on the
+**The laboratory effect does no work.** It is real: it concentrates on the
 fourth principal component, where a random Broad line exceeds a random Sanger
-line 93% of the time — but rebuilding the model on the 392 Sanger lines alone
+line 93% of the time. But rebuilding the model on the 392 Sanger lines alone
 gives R² = 0.354, inside the range of five random subsamples of the same size
 (0.325 to 0.395). Without that control, a lower score could equally have meant
 the training set had shrunk.
@@ -223,8 +223,8 @@ work.
 a fitted curve rather than measured. Two checks were run.
 
 Removing them leaves R² = 0.352 against a recomputed tissue baseline of 0.134,
-so the model survives. But `SLFN11` alone falls from 0.200 to 0.127 — level
-with the baseline — because low `SLFN11` predicts the resistant tail and that
+so the model survives. But `SLFN11` alone falls from 0.200 to 0.127, level
+with the baseline, because low `SLFN11` predicts the resistant tail and that
 tail is precisely what extrapolation removes.
 
 Repeating the whole analysis on AUC, a target that is never extrapolated,
@@ -246,7 +246,7 @@ extrapolated number was stretched.
 **Separating mechanism from tissue.** Trained on measured values only, the
 forest promotes `NCKAP1L` above `SLFN11`. `NCKAP1L` is expressed only in
 haematopoietic cells, and `PPIC` and `TJP1` read the same blood/solid axis from
-the other side — the forest found one axis three times. Asking how much of each
+the other side. The forest found one axis three times. Asking how much of each
 gene's correlation survives *inside* solid tumours separates them, and the
 answer reproduces across two targets and two different subsets:
 
@@ -266,7 +266,7 @@ data into two tissue groups that happen to respond differently.
 **The drug was chosen for being favourable.** Per-drug published benchmarks run
 from about 0.33 for a linear model to a mean of 0.50 for a neural network
 across all GDSC drugs. This model reaches r = 0.671 on gemcitabine, at the
-upper end — but gemcitabine was selected precisely for its high response
+upper end, but gemcitabine was selected precisely for its high response
 variance and low extrapolation, while those published means include the hard
 drugs. Figures pooled across drugs, some above 0.85, are not comparable at all.
 
@@ -288,7 +288,7 @@ expression in a cultured line is a poor model of a tumour in a body.
 
 # What would come next
 
-More cell lines, before anything else — the data-limitation result says so
+More cell lines, before anything else: the data-limitation result says so
 directly. Beyond that: extending to several DNA-damaging drugs to test whether
 `SLFN11` behaves as the literature's tissue-invariance claim predicts;
 validation against an independent screen, given the rho = 0.30 ceiling; and

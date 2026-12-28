@@ -6,8 +6,8 @@ drug? This project works towards that question using the GDSC2 drug screen
 with RNA-seq expression from Cell Model Passports.
 
 Gene expression predicts Gemcitabine sensitivity substantially better than
-cancer type alone --- R2 = 0.439 against 0.126 across 25 cross-validation
-folds --- and it discriminates between cell lines *within* the same cancer
+cancer type alone, R2 = 0.439 against 0.126 across 25 cross-validation
+folds, and it discriminates between cell lines *within* the same cancer
 type, which a tissue-based prediction cannot. Almost all of that signal runs
 through a single gene, `SLFN11`, independently reported as the leading
 gemcitabine biomarker in the literature.
@@ -23,8 +23,8 @@ and reproduces every number: the forest reaches 0.434 against 0.432, and
 `SLFN11` ranks first of 36,416 with 95% of its correlation surviving inside a
 single lineage.
 
-A standalone report covering the whole project — question, method, findings
-and limits, for a reader who will not open the code — is in
+A standalone report covering the whole project, written for a reader who will
+not open the code, is in
 [report/gdsc-report.pdf](report/gdsc-report.pdf).
 
 ## Data
@@ -32,13 +32,13 @@ and limits, for a reader who will not open the code — is in
 The data is not stored in this repository (`data/` is git-ignored). Two files
 are needed.
 
-**Drug response** — GDSC2 fitted dose response, release 8.4:
+**Drug response.** GDSC2 fitted dose response, release 8.4:
 
 ```
 https://ftp.sanger.ac.uk/pub/project/cancerrxgene/releases/release-8.4/GDSC2_fitted_dose_response_24Jul22.csv
 ```
 
-**Gene expression** — RNA-seq summary archive from Cell Model Passports
+**Gene expression.** RNA-seq summary archive from Cell Model Passports
 (<https://cellmodelpassports.sanger.ac.uk/downloads>). The archive is 1.2 GB;
 only the wide RSEM TPM table inside it is needed:
 
@@ -69,9 +69,9 @@ In the response file, each row is one experiment: one cancer cell line treated
 with one drug. There are 242,036 experiments covering 286 drugs and 969 cell
 lines. Two response measures are used:
 
-- **LN_IC50** — natural log of the drug concentration that halves cell growth.
+- **LN_IC50**: natural log of the drug concentration that halves cell growth.
   Lower means the cell line is more sensitive.
-- **AUC** — area under the fitted dose-response curve, normalised over the
+- **AUC**: area under the fitted dose-response curve, normalised over the
   tested concentration range. Lower also means more sensitive.
 
 ## Setup
@@ -160,12 +160,12 @@ Outputs: `figures/01_response_matrix_heatmap.png`,
    The loss is not random: 15 of the 25 are mesothelioma lines, leaving 6 of 21.
 2. **Sequencing source.** The expression file mixes Broad (547 of the matched
    cell lines) and Sanger (397) sequencing, and the share differs sharply by
-   cancer type — from 0.12 in LUAD to 0.63 in COREAD against an overall 0.42.
+   cancer type, from 0.12 in LUAD to 0.63 in COREAD against an overall 0.42.
 3. **Source and response.** Gemcitabine LN_IC50 differs by source (p = 0.020),
    but the difference vanishes after subtracting each cancer type's median
    (p = 0.67). The association runs through tissue, not through the laboratory.
    The same comparison shows that cancer type alone accounts for roughly 20% of
-   the variance in Gemcitabine response — the figure any expression model must
+   the variance in Gemcitabine response, the figure any expression model must
    beat.
 4. **Gene filtering.** Missing values follow the source exactly: every Broad
    model lacks 4,706 genes and every Sanger model 269, with zero variance
@@ -204,7 +204,7 @@ both a drug response and expression data. All models are scored the same way:
 
 | Model | R2 | RMSE | Pearson r |
 |:--|--:|--:|--:|
-| mean (floor) | 0.000 | 3.016 | --- |
+| mean (floor) | 0.000 | 3.016 | n/a |
 | cancer type only | 0.126 | 2.820 | 0.407 |
 | ridge on expression | 0.371 | 2.391 | 0.610 |
 | random forest | 0.308 | 2.509 | 0.572 |
@@ -252,8 +252,8 @@ each has a spread rather than a single number.
 
 | Model | R2 | sd | vs ridge | corrected p |
 |:--|--:|--:|--:|--:|
-| cancer type only | 0.125 | 0.078 | --- | --- |
-| ridge, nested | 0.368 | 0.048 | --- | --- |
+| cancer type only | 0.125 | 0.078 | n/a | n/a |
+| ridge, nested | 0.368 | 0.048 | n/a | n/a |
 | elastic net | 0.418 | 0.052 | +0.051 | 0.026 |
 | random forest, tuned | 0.439 | 0.030 | +0.071 | 0.0055 |
 
@@ -274,7 +274,7 @@ t-test**, which inflates the variance by `1/k + n_test/n_train` to compensate.
    default `max_features="sqrt"`, each split considers 191 of 36,416 genes at
    random. Raising it lifts R2 monotonically: 0.305 at 191, 0.350 at 1,800,
    0.407 at 7,200, 0.443 at all 36,416. Feature randomness, normally the reason
-   a forest works, is purely harmful here --- which is itself evidence that the
+   a forest works, is purely harmful here, which is itself evidence that the
    signal sits in very few genes. Notebook 03's conclusion that ridge beats the
    forest was an artefact of leaving that default untouched.
 4. **The forest depends less on tissue than ridge.** Only 0.345 of its output
@@ -282,8 +282,8 @@ t-test**, which inflates the variance by `1/k + n_test/n_train` to compensate.
    centring both measured and predicted values within each cancer type it still
    correlates at r = 0.565 against ridge's 0.463.
 5. **`SLFN11` dominates every model.** Forest importance 0.185, 2.3 times the
-   next gene. `SLFN11` *alone*, fitted as a straight line, reaches R2 = 0.200
-   --- more than the entire cancer-type baseline. This is a known pan-cancer
+   next gene. `SLFN11` *alone*, fitted as a straight line, reaches R2 = 0.200,
+   more than the entire cancer-type baseline. This is a known pan-cancer
    biomarker of sensitivity to DNA-damaging chemotherapy, gemcitabine included
    (Shee *et al.*, 2019).
 6. **The relationship is linear, not a threshold.** A switch-like relationship
@@ -297,7 +297,7 @@ t-test**, which inflates the variance by `1/k + n_test/n_train` to compensate.
    of a pathway gene is not the same thing as the activity of that pathway.
 8. **Most of the forest's advantage is sparsity, not non-linearity.** The
    elastic net keeps 161 of 36,416 genes and gives `SLFN11` a coefficient of
-   -0.928, 36 times ridge's -0.026 --- ridge must spread the same signal across
+   -0.928, 36 times ridge's -0.026, because ridge must spread the same signal across
    every correlated gene. Elastic net recovers +0.050 of the forest's +0.071
    advantage, so roughly 70% of the gap is explained by selecting genes rather
    than by curvature. The remaining +0.021 is not statistically established.
@@ -320,7 +320,7 @@ the result is placed beside published work.
 ### PC4 is a mapping-ambiguity signature
 
 Notebook 02 found a laboratory effect concentrated on PC4. Its top 500
-loadings contain **no ribosomal and no mitochondrial genes** — the library-prep
+loadings contain **no ribosomal and no mitochondrial genes**, so the library-prep
 explanation is wrong. They are pseudogenes (44% against a 26% background) and
 antisense transcripts (2.4x enriched in the top 100). PC1, shown in notebook 02
 to be biological, is *depleted* of pseudogenes at 8%, so this is a property of
@@ -329,13 +329,13 @@ PC4 rather than of low-expression genes in general.
 `LINC` transcripts confirm the mechanism by their absence: they are
 intergenic, nothing else sits where they sit, their reads are unambiguous, and
 they are depleted on PC4. The enriched categories are precisely those where a
-read could be assigned to more than one locus — a pseudogene nearly identical
+read could be assigned to more than one locus: a pseudogene nearly identical
 to its parent, an antisense transcript overlapping its sense partner. PC4 is a
 difference in mapping and quantification, not in biology.
 
 ### The batch effect does no work
 
-Rebuilt on the 392 Sanger cell lines alone, the forest reaches R2 = 0.354 —
+Rebuilt on the 392 Sanger cell lines alone, the forest reaches R2 = 0.354,
 inside the range of five random subsamples of the same size (0.325 to 0.395,
 mean 0.368). The control matters: without it, a lower score could equally mean
 the training set had shrunk.
@@ -348,8 +348,8 @@ technical artefact would be strong in one source and absent in the other.
 ### The model is data-limited, not method-limited
 
 Halving the training set from 935 to 392 cost 0.076 in R2. The entire
-algorithmic gain of notebook 04 — tuning `max_features` and moving from ridge
-to a random forest — was 0.071. More cell lines would buy as much as all of
+algorithmic gain of notebook 04, tuning `max_features` and moving from ridge
+to a random forest, was 0.071. More cell lines would buy as much as all of
 that work.
 
 ### Removing the extrapolated values narrows the claim
@@ -393,7 +393,7 @@ Restricted range deflates all four equally, so the comparison between them
 holds even if each figure is pessimistic on its own. `SLFN11` was therefore not
 weakened by this notebook: it dropped in the impurity ranking but is the only
 leading gene whose signal survives inside a lineage. This is also a concrete
-case of the bias noted in notebook 04 — impurity importance cannot tell a gene
+case of the bias noted in notebook 04: impurity importance cannot tell a gene
 that tracks the drug's mechanism from one that splits the data into two useful
 tissue groups.
 
@@ -404,7 +404,7 @@ can score well by learning which drugs are potent, the trap identified in
 notebook 01. Per-drug benchmarks run from 0.33 for a linear model to a mean of
 0.50 for a dual-branch neural network on GDSC, with 0.6 reached on selected
 drugs by ElasticNet. Our tuned forest reaches r = 0.671 on Gemcitabine, at the
-upper end — but notebook 01 chose Gemcitabine for its high response variance
+upper end, but notebook 01 chose Gemcitabine for its high response variance
 and low extrapolation, so this reflects drug selection as much as method.
 
 Two 2026 studies independently rank SLFN11 first for gemcitabine. One finds it
@@ -453,7 +453,7 @@ Notebook 05's drop is better read as having removed the gene's subject matter:
 recognising resistance is what `SLFN11` does.
 
 **The gene-level picture transfers too.** On AUC, `SLFN11` ranks first of
-36,416 with an importance 3.1 times the next gene — cleaner than the 2.3 times
+36,416 with an importance 3.1 times the next gene, cleaner than the 2.3 times
 of notebook 04. Within-lineage retention reproduces almost exactly across two
 different targets and two different subsets of cell lines:
 
@@ -475,7 +475,7 @@ Outputs: `results/06_two_targets.csv`.
       choice; tune the random forest on the same footing as ridge (notebook 04)
 - [x] Interpretation: which genes the model relies on, checked against known
       mechanisms of gemcitabine resistance (notebook 04)
-- [x] Identify the genes loading on PC4 — a mapping-ambiguity signature of
+- [x] Identify the genes loading on PC4, a mapping-ambiguity signature of
       pseudogenes and antisense transcripts, not library preparation
       (notebook 05)
 - [x] Compare the result against published GDSC models (notebook 05)
@@ -483,12 +483,12 @@ Outputs: `results/06_two_targets.csv`.
       values (notebook 05)
 - [x] AUC restricted to the main concentration range, as a target with no
       extrapolation (notebook 06)
-- [ ] Write-up
+- [x] Write-up
 
 Permutation importance was planned as a check on the impurity ranking and has
 been dropped. The bias found in notebook 05 is that impurity importance cannot
 separate a gene tracking the drug's mechanism from one that splits the data
-into two tissue groups — and permutation importance does not fix that. A
+into two tissue groups, and permutation importance does not fix that. A
 lineage marker genuinely improves predictions, so shuffling its column
 genuinely degrades them and its permutation importance stays high. Permutation
 importance corrects a different bias, the preference for high-cardinality
@@ -514,5 +514,5 @@ The data belongs to the Wellcome Sanger Institute. Please cite:
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE). The licence covers the code in this repository,
+MIT. See [LICENSE](LICENSE). The licence covers the code in this repository,
 not the GDSC data.

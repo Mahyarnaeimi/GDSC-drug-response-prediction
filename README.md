@@ -148,6 +148,11 @@ environment.yml                  Conda environment
   gaps are most likely failed individual experiments. The second reading is an
   inference from the pattern, not something the file states.
 
+Outputs: `figures/01_response_matrix_heatmap.png`,
+`figures/01_gemcitabine_distributions.png`,
+`figures/01_ic50_vs_auc_and_cancer_type.png`,
+`figures/01_ic50_vs_auc_by_concentration_range.png`.
+
 ## Notebook 02: expression data and the join
 
 1. **Join.** Response and expression are joined on `SANGER_MODEL_ID`, which is
@@ -188,6 +193,8 @@ The notebook writes two files used for modelling:
 data/processed/expression_log2tpm.parquet
 data/processed/cell_line_meta.csv
 ```
+
+Outputs: `figures/02_pca_source_and_cancer_type.png`.
 
 ## Notebook 03: baselines and first models
 

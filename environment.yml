@@ -4,7 +4,6 @@ channels:
   - bioconda
 dependencies:
   - python=3.12
-  - seaborn
   - jupyter
   - numpy
   - matplotlib
@@ -13,4 +12,3 @@ dependencies:
   - scikit-learn
   - scipy
   - pyarrow
-prefix: /opt/homebrew/Caskroom/miniconda/base/envs/gdsc

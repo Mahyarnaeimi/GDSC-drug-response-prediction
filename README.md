@@ -18,6 +18,11 @@ on the 758 values that were actually measured rather than extrapolated, and the
 model leans on tissue more than notebook 04 suggested once that resistant tail
 is removed. The batch effect, by contrast, does no work at all.
 
+Notebook 06 repeats the analysis on AUC, a target that is never extrapolated,
+and reproduces every number: the forest reaches 0.434 against 0.432, and
+`SLFN11` ranks first of 36,416 with 95% of its correlation surviving inside a
+single lineage.
+
 ## Data
 
 The data is not stored in this repository (`data/` is git-ignored). Two files
@@ -87,6 +92,7 @@ notebooks/
                                  Nested CV, tuning, model comparison, interpretation
   05_robustness_and_writeup.ipynb
                                  Robustness checks and comparison with the literature
+  06_auc_and_writeup.ipynb       The same analysis on AUC, a target with no extrapolation
 figures/                         Figures produced by the notebooks
 results/                         Metrics and out-of-fold predictions
 environment.yml                  Conda environment
@@ -122,8 +128,11 @@ environment.yml                  Conda environment
 
 - Neither LN_IC50 nor AUC is bimodal for Gemcitabine, so the task is
   **regression**. A sensitive/resistant split would need an arbitrary threshold.
-- Gemcitabine was screened over two concentration ranges (from 0.0001 µM for
-  740 cell lines, from 0.01 µM for 206). The official documentation defines AUC
+- Gemcitabine was screened over five concentration ranges, all to a 10 µM
+  ceiling, two of them dominant: 740 cell lines from 0.0001 µM and 206 from
+  0.010005 µM, with 14 more spread across three small groups. (Notebook 01
+  originally recorded two ranges; notebook 06 found the other three.) The
+  official documentation defines AUC
   as a fraction of the area between the lowest and highest screening
   concentration, so AUC is not comparable between these two groups. This is why
   **LN_IC50 is the target**.
@@ -398,6 +407,51 @@ rather than transferable biology.
 
 Outputs: `results/05_robustness.csv`, `results/05_extrapolation.csv`.
 
+## Notebook 06: the same analysis on a second target
+
+Notebook 05 ended with a question it could not settle: is `SLFN11`'s signal in
+the resistant tail real, or partly an artefact of reading values off a fitted
+curve? Changing the target answers it. `LN_IC50` is extrapolated for 19% of
+cell lines; AUC never is, because it is computed from the measured points
+across the tested range.
+
+AUC is only comparable within one concentration range, so the analysis is
+restricted to the main range: 740 screened cell lines, 723 of them with
+expression. Both targets are then run on those same 723 rows, so the only
+thing that varies is the target.
+
+| Model | R2 (AUC) | R2 (LN_IC50) | RMSE/sd (AUC) | RMSE/sd (LN_IC50) |
+|:--|--:|--:|--:|--:|
+| cancer type only | 0.106 | 0.109 | 0.945 | 0.944 |
+| `SLFN11` alone | 0.205 | 0.192 | 0.892 | 0.899 |
+| random forest, tuned | 0.434 | 0.432 | 0.752 | 0.754 |
+
+Every figure reproduces, to three decimals on the scale-free measure.
+
+**The curve-fitting artefact is ruled out.** `SLFN11` scores slightly *higher*
+on AUC, not lower. Read together with notebook 05 the result is precise:
+notebook 05 *removed* the resistant lines and `SLFN11` fell from 0.200 to
+0.127, while here all 140 extrapolated lines are still present and only their
+values are compressed, into a band near 1.0 instead of being stretched to 7.74.
+The signal survives compression but not removal, so it lies in *which* cell
+lines are resistant rather than in how far an extrapolated value was stretched.
+Notebook 05's drop is better read as having removed the gene's subject matter:
+recognising resistance is what `SLFN11` does.
+
+**The gene-level picture transfers too.** On AUC, `SLFN11` ranks first of
+36,416 with an importance 3.1 times the next gene — cleaner than the 2.3 times
+of notebook 04. Within-lineage retention reproduces almost exactly across two
+different targets and two different subsets of cell lines:
+
+| gene | notebook 05 (LN_IC50, 758 lines) | notebook 06 (AUC, 723 lines) |
+|:--|--:|--:|
+| `SLFN11` | 94% | 95% |
+| `NCKAP1L` | 45% | 45% |
+| `PPIC` | 50% | 46% |
+| `TJP1` | 30% | 22% |
+
+Outputs: `results/06_two_targets.csv`.
+
 ## Roadmap
 
 - [x] Initial data analysis of GDSC2 (notebook 01)
@@ -413,10 +467,19 @@ Outputs: `results/05_robustness.csv`, `results/05_extrapolation.csv`.
 - [x] Compare the result against published GDSC models (notebook 05)
 - [x] Robustness checks: Sanger-only cell lines; excluding extrapolated IC50
       values (notebook 05)
-- [ ] AUC restricted to the 740 cell lines of the main concentration range
-- [ ] Permutation importance for the leading genes, as a check on the impurity
-      ranking
+- [x] AUC restricted to the main concentration range, as a target with no
+      extrapolation (notebook 06)
 - [ ] Write-up
+
+Permutation importance was planned as a check on the impurity ranking and has
+been dropped. The bias found in notebook 05 is that impurity importance cannot
+separate a gene tracking the drug's mechanism from one that splits the data
+into two tissue groups — and permutation importance does not fix that. A
+lineage marker genuinely improves predictions, so shuffling its column
+genuinely degrades them and its permutation importance stays high. Permutation
+importance corrects a different bias, the preference for high-cardinality
+features. The right instrument for this confound is within-lineage retention,
+which notebooks 05 and 06 already apply twice.
 
 ## Data citation
 
